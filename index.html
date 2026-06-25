@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>奧特塔羅魔法占卜</title>
+    <style>
+        /* ================= 核心全域變數設定 ================= */
+        :root {
+            --app-bg: #070a12;
+            --card-back: #111827;
+            --gold: #d4af37;
+            --gold-glow: rgba(212, 175, 55, 0.4);
+            --gold-dim: rgba(212, 175, 55, 0.12);
+            --text-main: #e2e8f0;
+            --text-sub: #718096;
+            --panel-bg: rgba(17, 24, 39, 0.8);
+            --blur: blur(15px);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--app-bg);
+            background-image: 
+                radial-gradient(circle at 50% -10%, #1e293b 0%, #070a12 70%),
+                radial-gradient(circle at 100% 100%, #0f172a 0%, transparent 40%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex; justify-content: center;
+        }
+
+        .phone-container {
+            width: 100%; max-width: 430px;
+            min-height: 100vh;
+            display: flex; flex-direction: column;
+            position: relative;
+            background: rgba(7, 10, 18, 0.6);
+            box-shadow: 0 0 30px rgba(0,0,0,0.7);
+            padding-bottom: 90px;
+        }
+
+        .app-bar {
+            padding: 20px 16px 10px 16px; text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            background: rgba(7, 10, 18, 0.8);
+            backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+            position: sticky; top: 0; z-index: 1000;
+        }
+        .app-bar h1 {
+            margin: 0; font-size: 1.35rem; letter-spacing: 3px;
+            background: linear-gradient(135deg, #fff 40%, #e2c374 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+
+        .page { display: none; padding: 16px; width: 100%; box-sizing: border-box; }
+        .page.active { display: block; animation: appSlideUp 0.35s cubic-bezier(0.25, 1, 0.5, 1); }
+
+        @keyframes appSlideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-title { text-align: center; margin-bottom: 18px; }
+        .section-title h2 { margin: 0 0 5px 0; font-size: 1.15rem; color: var(--gold); font-weight: 600; }
+        .section-title p { margin: 0; font-size: 0.8rem; color: var(--text-sub); }
+
+        .app-panel {
+            background: var(--panel-bg);
+            backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+            border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 16px;
+            padding: 16px; margin-bottom: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        /* 輸入框佈局 */
+        .input-item { margin-bottom: 12px; }
+        .input-item label { display: block; font-size: 11px; color: var(--gold); margin-bottom: 5px; font-weight: 600; }
+        .input-row { display: flex; gap: 10px; }
+        .input-row .input-item { flex: 1; margin-bottom: 0; }
+        .app-input {
+            width: 100%; background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px;
+            color: #fff; padding: 11px 12px; font-size: 13px; outline: none;
+        }
+        textarea.app-input { resize: none; height: 55px; line-height: 1.4; }
+
+        /* 牌陣佈局 */
+        .triangle-layout { display: flex; justify-content: space-between; gap: 12px; margin: 20px 0; }
+        .slot-cell { flex: 1; display: flex; flex-direction: column; align-items: center; }
+
+        .celtic-cross-layout {
+            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 110px);
+            gap: 25px 12px; justify-content: center; margin: 20px auto 25px auto; max-width: 320px;
+        }
+        .celtic-slot-wrapper { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; }
+        #celtic-cell-3 { grid-column: 2; grid-row: 1; }
+        #celtic-cell-0 { grid-column: 1; grid-row: 2; }
+        #celtic-cell-1 { grid-column: 2; grid-row: 2; }
+        #celtic-cell-2 { grid-column: 3; grid-row: 2; }
+        #celtic-cell-4 { grid-column: 2; grid-row: 3; }
+
+        .card-slot-box {
+            width: 100%; height: 100%; aspect-ratio: 56 / 92;
+            border: 1px dashed rgba(212, 175, 55, 0.25); border-radius: 10px;
+            position: relative; perspective: 1000px;
+        }
+        .slot-placeholder-text {
+            font-size: 11px; color: rgba(255, 255, 255, 0.15);
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        }
+        .slot-tag {
+            margin-top: 6px; background: var(--gold-dim); color: var(--gold);
+            border: 1px solid rgba(212, 175, 55, 0.3); padding: 2px 6px; font-size: 10px;
+            border-radius: 6px; visibility: hidden; z-index: 10;
+        }
+        .celtic-slot-wrapper .slot-tag { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); }
+
+        /* 3D 翻牌 */
+        .card-container-3d {
+            width: 100%; height: 100%; position: absolute; top: 0; left: 0;
+            transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); display: none;
+        }
+        .card-container-3d.flipped { transform: rotateY(180deg); }
+        .card-container-3d.flipped.reversed { transform: rotateY(180deg) rotateZ(180deg); }
+        .card-side { width: 100%; height: 100%; position: absolute; backface-visibility: hidden; border-radius: 10px; }
+
+        @keyframes goldPulse {
+            0%, 100% { box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6); }
+            50% { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 12px var(--gold-glow); }
+        }
+        .side-back {
+            background: var(--card-back); border: 1.5px solid var(--gold);
+            background-image: radial-gradient(circle, var(--gold) 0.7px, transparent 0.7px); background-size: 8px 8px;
+            display: flex; align-items: center; justify-content: center; animation: goldPulse 3s infinite ease-in-out;
+        }
+        .side-back::after { content: "✦"; color: var(--gold); font-size: 16px; }
+        .side-front { 
+            transform: rotateY(180deg); 
+            background-size: contain; 
+            background-repeat: no-repeat; 
+            background-position: center; 
+            border: 1px solid rgba(255,255,255,0.3); 
+        }
+
+        /* 牌池 */
+        .pool-scroll-zone { width: 100%; margin-top: 15px; }
+        .grid-home-style { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+        .grid-celtic-style { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 140px; overflow-y: auto; }
+        .deck-card-back {
+            width: 100%; aspect-ratio: 56 / 92; background: var(--card-back); border: 1px solid rgba(212, 175, 55, 0.4); border-radius: 6px;
+            background-image: radial-gradient(circle, var(--gold) 0.5px, transparent 0.5px); background-size: 6px 6px; cursor: pointer;
+        }
+        .deck-card-back.chosen { opacity: 0 !important; pointer-events: none; }
+
+        /* Loading */
+        .oracle-loading-box { display: none; text-align: center; padding: 30px 20px; }
+        .oracle-loading-icon { font-size: 32px; color: var(--gold); animation: oracleSpin 2.5s infinite linear; }
+        @keyframes oracleSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .oracle-loading-text { font-size: 13px; color: var(--gold); margin-top: 10px; }
+
+        /* 解牌報告與大頭貼對話框 */
+        .report-panel { margin-top: 25px; }
+        .report-header-title { font-size: 0.95rem; color: var(--gold); text-align: center; margin: 0 0 12px 0; }
+        .report-meta { font-size: 0.78rem; color: var(--text-sub); border-left: 2px solid var(--gold); padding-left: 8px; margin-bottom: 16px; }
+        .report-meta span { color: #fff; }
+
+        .teacher-chat-container { display: flex; align-items: flex-start; gap: 14px; margin: 18px 0; }
+        .teacher-avatar-box { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 1.5px solid rgba(212, 175, 55, 0.35); }
+        .teacher-avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .chat-bubble-panel { position: relative; background: #1d182b; border-radius: 16px; padding: 14px 18px; color: #e2e8f0; font-size: 13px; line-height: 1.6; flex: 1; }
+        .chat-bubble-panel::before { content: ""; position: absolute; left: -7px; top: 18px; border-top: 6px solid transparent; border-bottom: 6px solid transparent; border-right: 8px solid #1d182b; }
+
+        /* ================= 凱爾特十字答案霧化鎖定機制 ================= */
+        .blur-lock-container { position: relative; min-height: 300px; }
+        .blurred-content { filter: blur(10px); pointer-events: none; transition: filter 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+        .blur-lock-container.unlocked .blurred-content { filter: blur(0); pointer-events: auto; }
+        
+        .lock-overlay-panel {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(7, 10, 18, 0.75); border-radius: 16px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 24px; z-index: 100; text-align: center;
+            border: 1px solid rgba(212, 175, 55, 0.15);
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.6);
+        }
+        .lock-title { color: var(--gold); font-size: 16px; font-weight: bold; margin-bottom: 8px; letter-spacing: 1px; }
+        .lock-desc { color: #cbd5e1; font-size: 12.5px; margin-bottom: 18px; line-height: 1.5; }
+        .pay-unlock-btn {
+            background: linear-gradient(135deg, #e2c374 0%, #b58d22 100%); border: none; color: #070a12;
+            font-weight: bold; padding: 12px 28px; border-radius: 10px; font-size: 13.5px; cursor: pointer; text-decoration: none;
+            box-shadow: 0 4px 15px rgba(212,175,55,0.4); margin-bottom: 18px; display: inline-block;
+            transition: transform 0.2s;
+        }
+        .pay-unlock-btn:active { transform: scale(0.95); }
+        .pwd-unlock-box { display: flex; gap: 6px; width: 100%; max-width: 240px; }
+        .pwd-input { flex: 1; background: rgba(0,0,0,0.5); border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; color: #fff; padding: 8px 12px; font-size: 13px; text-align: center; outline: none; }
+        .pwd-input:focus { border-color: var(--gold); }
+        .pwd-btn { background: #2d3748; border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500; }
+
+        .report-node { border-bottom: 1px dashed rgba(255,255,255,0.05); padding: 12px 0; }
+        .report-node h4 { margin: 0 0 4px 0; font-size: 0.88rem; color: var(--gold); }
+        .report-node p { margin: 0; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; }
+
+        /* ================= 魔法商品精緻卡片排版與小圖示 ================= */
+        .recom-product-title { font-size: 13px; color: var(--gold); margin: 20px 0 10px 0; font-weight: bold; display: flex; align-items: center; gap: 5px; }
+        
+        .product-card {
+            background: rgba(255,255,255,0.02); border: 1px solid rgba(212, 175, 55, 0.15); border-radius: 14px;
+            padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .prod-header { display: flex; justify-content: space-between; align-items: center; }
+        .prod-title-flex { display: flex; align-items: center; gap: 8px; }
+        .prod-icon { font-size: 20px; filter: drop-shadow(0 0 4px var(--gold-glow)); }
+        .prod-name { font-size: 14.5px; font-weight: bold; color: #fff; letter-spacing: 0.5px; }
+        .prod-price { font-size: 14.5px; font-weight: bold; color: var(--gold); }
+        .prod-spec { font-size: 11px; color: #a0aec0; background: rgba(255,255,255,0.06); padding: 2.5px 8px; border-radius: 6px; align-self: flex-start; border: 1px solid rgba(255,255,255,0.04); }
+        .prod-effect { font-size: 12px; color: #cbd5e1; line-height: 1.5; margin: 2px 0; }
+        .prod-btn {
+            background: rgba(212,175,55,0.08); border: 1px solid var(--gold); color: var(--gold);
+            text-align: center; padding: 9px 0; border-radius: 10px; font-size: 12px; font-weight: bold; text-decoration: none; transition: all 0.2s;
+            letter-spacing: 0.5px;
+        }
+        .prod-btn:hover, .prod-btn:active { background: var(--gold); color: #070a12; }
+
+        .action-button {
+            background: linear-gradient(135deg, #e2c374 0%, #b58d22 100%);
+            border: none; color: #070a12; font-weight: bold; width: 100%; padding: 12px 0; border-radius: 12px; font-size: 13px; margin-top: 15px; cursor: pointer;
+        }
+
+        /* 底部導覽 */
+        .bottom-nav-tabs {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 68px;
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+            border-top: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-around; align-items: center;
+            padding-bottom: env(safe-area-inset-bottom); z-index: 999;
+        }
+        .tab-item { flex: 1; background: none; border: none; color: var(--text-sub); display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+        .tab-item .tab-icon { font-size: 18px; }
+        .tab-item .tab-text { font-size: 10.5px; }
+        .tab-item.active { color: var(--gold); }
+    </style>
+</head>
+<body>
+
+    <div class="phone-container">
+        <header class="app-bar">
+            <h1>奧特塔羅魔法占卜</h1>
+        </header>
+
+        <!-- 共同用戶資料輸入框 -->
+        <div id="common-input-panel" class="app-panel" style="margin: 16px 16px 0 16px;">
+            <div class="input-row">
+                <div class="input-item">
+                    <label>緣主姓名</label>
+                    <input type="text" id="core-user-name" class="app-input" placeholder="請輸入姓名">
+                </div>
+                <div class="input-item">
+                    <label>西元生日</label>
+                    <input type="date" id="core-user-bday" class="app-input">
+                </div>
+            </div>
+            <div class="input-item" style="margin-top: 10px;">
+                <label>祈請占卜之所求之事</label>
+                <textarea id="core-user-question" class="app-input" placeholder="請誠心默想您的困惑，並輸入具體問題..."></textarea>
+            </div>
+        </div>
+
+        <!-- ================= 頁面一：免費聖三角 ================= -->
+        <section id="view-home" class="page active">
+            <div class="section-title">
+                <h2>聖三角時空矩陣</h2>
+                <p>請從下方大阿爾克納牌池中抽選 3 張牌</p>
+            </div>
+
+            <div class="triangle-layout">
+                <div class="slot-cell"><div class="card-slot-box" id="h-slot-0"><span class="slot-placeholder-text">過去</span><div class="card-container-3d" id="h-3dcore-0"><div class="card-side side-back"></div><div class="card-side side-front" id="h-front-0"></div></div></div><div class="slot-tag" id="h-tag-0"></div></div>
+                <div class="slot-cell"><div class="card-slot-box" id="h-slot-1"><span class="slot-placeholder-text">現在</span><div class="card-container-3d" id="h-3dcore-1"><div class="card-side side-back"></div><div class="card-side side-front" id="h-front-1"></div></div></div><div class="slot-tag" id="h-tag-1"></div></div>
+                <div class="slot-cell"><div class="card-slot-box" id="h-slot-2"><span class="slot-placeholder-text">未來</span><div class="card-container-3d" id="h-3dcore-2"><div class="card-side side-back"></div><div class="card-side side-front" id="h-front-2"></div></div></div><div class="slot-tag" id="h-tag-2"></div></div>
+            </div>
+
+            <div class="pool-scroll-zone" id="pool-zone-home"><div class="grid-home-style" id="grid-box-major"></div></div>
+            <div class="app-panel oracle-loading-box" id="loading-home"><div class="oracle-loading-icon">✦</div><div class="oracle-loading-text">星軌能量共鳴，命運之門開啟中...</div></div>
+
+            <div class="app-panel report-panel" id="panel-report-home" style="display: none;">
+                <h3 class="report-header-title">✦ 聖三角神諭解讀報告 ✦</h3>
+                <div class="report-meta" id="meta-text-home"></div>
+                <div class="teacher-chat-container">
+                    <div class="teacher-avatar-box"><img src="images/ottoP.jpg" alt="奧特老師" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=altTarot'"></div>
+                    <div class="chat-bubble-panel" id="summary-text-home"></div>
+                </div>
+                <div id="details-box-home"></div>
+                
+                <!-- 智能商品推薦區 -->
+                <div id="recommend-zone-home"></div>
+                
+                <button class="action-button" onclick="triggerReset('home')">重新洗牌占卜</button>
+            </div>
+        </section>
+
+        <!-- ================= 頁面二：高階凱爾特 ================= -->
+        <section id="view-celtic" class="page">
+            <div class="section-title">
+                <h2>凱爾特深層十字陣</h2>
+                <p>透析潛意識與決定局勢，請於 78 張牌堆選取 5 張</p>
+            </div>
+
+            <div class="celtic-cross-layout">
+                <div class="celtic-slot-wrapper" id="celtic-cell-3"><div class="card-slot-box" id="c-slot-3"><span class="slot-placeholder-text">決定</span><div class="card-container-3d" id="c-3dcore-3"><div class="card-side side-back"></div><div class="card-side side-front" id="c-front-3"></div></div></div><div class="slot-tag" id="c-tag-3"></div></div>
+                <div class="celtic-slot-wrapper" id="celtic-cell-0"><div class="card-slot-box" id="c-slot-0"><span class="slot-placeholder-text">過去</span><div class="card-container-3d" id="c-3dcore-0"><div class="card-side side-back"></div><div class="card-side side-front" id="c-front-0"></div></div></div><div class="slot-tag" id="c-tag-0"></div></div>
+                <div class="celtic-slot-wrapper" id="celtic-cell-1"><div class="card-slot-box" id="c-slot-1"><span class="slot-placeholder-text">現在</span><div class="card-container-3d" id="c-3dcore-1"><div class="card-side side-back"></div><div class="card-side side-front" id="c-front-1"></div></div></div><div class="slot-tag" id="c-tag-1"></div></div>
+                <div class="celtic-slot-wrapper" id="celtic-cell-2"><div class="card-slot-box" id="c-slot-2"><span class="slot-placeholder-text">未來</span><div class="card-container-3d" id="c-3dcore-2"><div class="card-side side-back"></div><div class="card-side side-front" id="c-front-2"></div></div></div><div class="slot-tag" id="c-tag-2"></div></div>
+                <div class="celtic-slot-wrapper" id="celtic-cell-4"><div class="card-slot-box" id="c-slot-4"><span class="slot-placeholder-text">結果</span><div class="card-container-3d" id="c-3dcore-4"><div class="card-side side-back"></div><div class="card-side side-front" id="c-front-4"></div></div></div><div class="slot-tag" id="c-tag-4"></div></div>
+            </div>
+
+            <div class="pool-scroll-zone" id="pool-zone-celtic" style="margin-top: 35px;"><div class="grid-celtic-style" id="grid-box-full78"></div></div>
+            <div class="app-panel oracle-loading-box" id="loading-celtic"><div class="oracle-loading-icon">✦</div><div class="oracle-loading-text">靈氣凝聚，深層命理矩陣推演中...</div></div>
+
+            <!-- 凱爾特占卜結果報告書 -->
+            <div class="app-panel report-panel" id="panel-report-celtic" style="display: none;">
+                <h3 class="report-header-title">✦ 凱爾特十字脈絡解讀 ✦</h3>
+                <div class="report-meta" id="meta-text-celtic"></div>
+                
+                <!-- 霧化鎖定外框 -->
+                <div class="blur-lock-container" id="celtic-blur-gate">
+                    <!-- 鎖定遮罩層 -->
+                    <div class="lock-overlay-panel" id="celtic-lock-ui">
+                        <div class="lock-title">🔮 命運神諭已被封印</div>
+                        <div class="lock-desc">高階凱爾特十字陣包含深層靈魂解答<br>需支付隨喜功德 188 元解鎖，或輸入導師密碼</div>
+                        <a href="https://p.ecpay.com.tw/A11F5D4" class="pay-unlock-btn">綠界功德金 188 元解鎖</a>
+                        <div class="pwd-unlock-box">
+                            <input type="password" id="teacher-pwd-input" class="pwd-input" placeholder="請輸入導師專屬密碼">
+                            <button class="pwd-btn" onclick="verifyTeacherPwd()">解鎖</button>
+                        </div>
+                    </div>
+
+                    <!-- 被霧化的內文 -->
+                    <div class="blurred-content" id="celtic-real-content">
+                        <div class="teacher-chat-container">
+                            <div class="teacher-avatar-box"><img src="images/ottoP.jpg" alt="奧特老師" onerror="this.src='https://api.dicebear.com/7.x/bottts/svg?seed=altTarot'"></div>
+                            <div class="chat-bubble-panel" id="summary-text-celtic"></div>
+                        </div>
+                        <div id="details-box-celtic"></div>
+                        
+                        <!-- 智能商品推薦區 -->
+                        <div id="recommend-zone-celtic"></div>
+                        
+                        <button class="action-button" onclick="triggerReset('celtic')">重新洗牌占卜</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= 頁面三：魔法商品 ================= -->
+        <section id="view-shop" class="page">
+            <div class="section-title">
+                <h2>魔法開運物商城</h2>
+                <p>奧特老師親自加持，凝聚靈氣磁場的專屬魔法聖物</p>
+            </div>
+            <div id="shop-products-list"></div>
+        </section>
+
+        <!-- 底部切換標籤導覽列 -->
+        <nav class="bottom-nav-tabs">
+            <button class="tab-item active" id="tab-nav-home" onclick="appSwitchTo('home')"><span class="tab-icon">📐</span><span class="tab-text">聖三角</span></button>
+            <button class="tab-item" id="tab-nav-celtic" onclick="appSwitchTo('celtic')"><span class="tab-icon">✝</span><span class="tab-text">凱爾特</span></button>
+            <button class="tab-item" id="tab-nav-shop" onclick="appSwitchTo('shop')"><span class="tab-icon">🔮</span><span class="tab-text">魔法商品</span></button>
+        </nav>
+    </div>
+
+    <script>
+        // ================= 魔法商品資料庫 (加入精美小圖示 icon 與對應綠界 .com.tw 網址) =================
+        const magicProductsDatabase = [
+            { id: "p1", icon: "🕯️", name: "塔羅魔法蠟燭(小)", spec: "小/幸運、財運、事業、桃花", price: 1200, url: "https://p.ecpay.com.tw/4B46DBD", effect: "點燃魔法能量，依據不同容量與能量帶來強大效果。請備註所需功效，每日代點服務或自寄711。" },
+            { id: "p2", icon: "🔥", name: "塔羅魔法蠟燭(大)", spec: "大/幸運、財運、事業、桃花", price: 3600, url: "https://p.ecpay.com.tw/4C6FE85", effect: "點燃深層魔法能量。請備註所需功效，提供每日代點服務(完成後拍照錄影)或自寄711貨到付款。" },
+            { id: "p3", icon: "👺", name: "燒小人儀式", spec: "單一規格", price: 1800, url: "https://p.ecpay.com.tw/354882C", effect: "驅散身邊負能量與口舌是非，小人退散。儀式完成後會拍照錄影傳送到您的LINE或IG帳號。" },
+            { id: "p4", icon: "🪙", name: "塔羅錢餅招財儀式(3片)", spec: "錢餅*3", price: 3600, url: "https://p.ecpay.com.tw/B8316FC", effect: "魔法財庫大補貼。燒錢餅儀式完成後會拍照錄影傳送到您的LINE或IG帳號，強力鞏固財運磁場。" },
+            { id: "p5", icon: "💰", name: "塔羅錢餅招財儀式(6片)", spec: "錢餅*6", price: 7200, url: "https://p.ecpay.com.tw/E293AD6", effect: "加倍魔法財庫大補貼。大陣仗燒錢餅儀式，完成後全程錄影拍照存證，大幅度提升個人財運盲點。" },
+            { id: "p6", icon: "💎", name: "塔羅錢餅招財儀式(9片)", spec: "錢餅*9", price: 10800, url: "https://p.ecpay.com.tw/4E096D9", effect: "至尊級頂規魔法財庫大補貼。由奧特老師進行最高規格財富結界儀式，完美補強個人財庫漏財缺口。" },
+            { id: "p7", icon: "🪵", name: "調氣香椎", spec: "一盒30顆 / 幸運、財運、事業、桃花", price: 3600, url: "https://p.ecpay.com.tw/B3B1AAC", effect: "改善自身磁場氣運，每日使用一次。請於訂單備註所需之指定功效，將透過711賣貨便寄出。" },
+            { id: "p8", icon: "🧂", name: "淨化靈鹽", spec: "一盒4包", price: 1200, url: "https://p.ecpay.com.tw/E327560", effect: "吸附負能量，去除污垢、調整磁場(每星期一次)。下單請備註711賣貨便寄送資訊(名字/手機/門市)。" },
+            { id: "p9", icon: "📿", name: "盧恩符文飾品", spec: "專業訂製", price: 32000, url: "https://p.ecpay.com.tw/7158A81", effect: "全方位的盧恩符文保護(手工訂製)。需與奧特老師進行深度溝通、針對您的命格與需求量身打造。" }
+        ];
+
+        let masterTarotLibrary78 = [];
+        const namesOfMajor = ["愚者", "魔術師", "女祭司", "皇后", "皇帝", "教皇", "戀人", "戰車", "力量", "隱士", "命運之輪", "正義", "倒吊人", "死神", "節制", "惡魔", "高塔", "星星", "月亮", "太陽", "審判", "世界"];
+
+        for (let i = 0; i <= 21; i++) {
+            masterTarotLibrary78.push({ id: i, name: `大阿爾克納-${namesOfMajor[i]}`, img: `images/${i}.jpg`, meanings: ["正位：迎來正面推動、智慧覺醒或全新起點。", "逆位：當前能量存在阻塞、面臨反思，需要調整腳步。"] });
+        }
+        for (let r = 1; r <= 14; r++) {
+            masterTarotLibrary78.push({ id: masterTarotLibrary78.length, name: `小阿爾克納-聖杯${r}`, img: `images/c${r}.jpg`, meanings: ["正位：情感流動順暢，展現出包容與和諧的發展。", "逆位：情感面遭遇些許停滯，存在過度依賴或需要向內反思。"] });
+        }
+
+        let selectedHome = []; let selectedCeltic = []; let poolHomeData = []; let poolCelticData = [];
+
+        // ================= 核心解鎖機制 =================
+        function checkUrlAndLocalUnlock() {
+            // 優先偵測網址參數
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('pay') === 'success') {
+                localStorage.setItem('celtic_unlocked', 'true');
+                // 平滑移除網址中 ?pay=success 參數，維持版面乾淨
+                const cleanUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                window.history.replaceState({}, document.title, cleanUrl);
+            }
+
+            // 檢查本地是否有解鎖記憶
+            if (localStorage.getItem('celtic_unlocked') === 'true') {
+                executeUnlockUI();
+            }
+        }
+
+        function executeUnlockUI() {
+            const container = document.getElementById('celtic-blur-gate');
+            if (container) {
+                container.classList.add('unlocked');
+                document.getElementById('celtic-lock-ui').style.display = 'none';
+            }
+        }
+
+        function verifyTeacherPwd() {
+            const inputVal = document.getElementById('teacher-pwd-input').value;
+            if(inputVal === "1688") {
+                alert("奧特導師專屬密碼驗證成功！正在解鎖命盤。");
+                localStorage.setItem('celtic_unlocked', 'true'); // 同步記錄防刷
+                executeUnlockUI();
+            } else {
+                alert("密碼不正確。一般緣主請點擊上方連結完成綠界功德隨喜，系統將會自動為您完成解鎖。");
+            }
+        }
+
+        function appSwitchTo(targetViewId) {
+            document.querySelectorAll('.page').forEach(view => view.classList.remove('active'));
+            document.querySelectorAll('.tab-item').forEach(tab => tab.classList.remove('active'));
+            document.getElementById(`view-${targetViewId}`).classList.add('active');
+            document.getElementById(`tab-nav-${targetViewId}`).classList.add('active');
+            
+            if(targetViewId === 'shop') {
+                document.getElementById('common-input-panel').style.display = 'none';
+                renderShopPage();
+            } else {
+                document.getElementById('common-input-panel').style.display = 'block';
+                // 切換分頁時重新驗證解鎖
+                checkUrlAndLocalUnlock();
+            }
+        }
+
+        // 渲染商城頁面 (加入小圖示)
+        function renderShopPage() {
+            const container = document.getElementById('shop-products-list');
+            container.innerHTML = '';
+            magicProductsDatabase.forEach(p => {
+                container.innerHTML += `
+                    <div class="product-card">
+                        <div class="prod-header">
+                            <div class="prod-title-flex">
+                                <span class="prod-icon">${p.icon}</span>
+                                <span class="prod-name">${p.name}</span>
+                            </div>
+                            <span class="prod-price">$${p.price}</span>
+                        </div>
+                        <span class="prod-spec">規格: ${p.spec}</span>
+                        <div class="prod-effect">${p.effect}</div>
+                        <a href="${p.url}" target="_blank" class="prod-btn">點此經由綠界安全購買</a>
+                    </div>
+                `;
+            });
+        }
+
+        // 占卜完成後的智能推薦區
+        function generateRecommendationHTML() {
+            const shuffled = [...magicProductsDatabase].sort(() => 0.5 - Math.random());
+            const selectedProducts = shuffled.slice(0, 2);
+            let html = `<div class="recom-product-title">🔮 奧特老師推薦：助緣開運魔法聖物</div>`;
+            selectedProducts.forEach(p => {
+                html += `
+                    <div class="product-card" style="border-color: rgba(212,175,55,0.3); background: rgba(29,24,43,0.4);">
+                        <div class="prod-header">
+                            <div class="prod-title-flex">
+                                <span class="prod-icon">${p.icon}</span>
+                                <span class="prod-name" style="color:var(--gold);">${p.name}</span>
+                            </div>
+                            <span class="prod-price">$${p.price}</span>
+                        </div>
+                        <div class="prod-effect" style="font-size:11.5px;">${p.effect}</div>
+                        <a href="${p.url}" target="_blank" class="prod-btn" style="background:var(--gold); color:#070a12;">立刻結緣購買</a>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        // ================= 聖三角邏輯 =================
+        function runInitHome() {
+            const container = document.getElementById('grid-box-major'); container.innerHTML = ''; selectedHome = [];
+            for(let i=0; i<3; i++) {
+                document.getElementById(`h-slot-${i}`).querySelector('.slot-placeholder-text').style.opacity = '1';
+                document.getElementById(`h-3dcore-${i}`).className = 'card-container-3d';
+                document.getElementById(`h-3dcore-${i}`).style.display = 'none';
+                document.getElementById(`h-tag-${i}`).style.visibility = 'hidden';
+            }
+            poolHomeData = JSON.parse(JSON.stringify(masterTarotLibrary78.slice(0, 22))).sort(() => Math.random() - 0.5);
+            for (let i = 0; i < poolHomeData.length; i++) {
+                const item = document.createElement('div'); item.className = 'deck-card-back'; item.id = `node-h-${i}`;
+                item.onclick = () => selectCardHome(i); container.appendChild(item);
+            }
+            document.getElementById('pool-zone-home').style.display = 'block';
+            document.getElementById('loading-home').style.display = 'none';
+        }
+
+        function selectCardHome(idx) {
+            if (selectedHome.length >= 3) return;
+            const data = poolHomeData[idx]; const currentIdx = selectedHome.length; selectedHome.push(data);
+            document.getElementById(`node-h-${idx}`).classList.add('chosen');
+            document.getElementById(`h-slot-${currentIdx}`).querySelector('.slot-placeholder-text').style.opacity = '0';
+            const front = document.getElementById(`h-front-${currentIdx}`); const core = document.getElementById(`h-3dcore-${currentIdx}`); const tag = document.getElementById(`h-tag-${currentIdx}`);
+            const isReversed = Math.random() > 0.5; data.isReversed = isReversed;
+            front.style.backgroundImage = `url('${data.img}')`; core.style.display = 'block';
+            setTimeout(() => {
+                if (isReversed) core.classList.add('reversed'); core.classList.add('flipped');
+                tag.innerText = isReversed ? '逆位' : '正位'; tag.style.visibility = 'visible';
+                if (selectedHome.length === 3) {
+                    setTimeout(() => {
+                        document.getElementById('pool-zone-home').style.display = 'none'; document.getElementById('loading-home').style.display = 'block';
+                        setTimeout(() => { document.getElementById('loading-home').style.display = 'none'; renderReportHome(); }, 2000);
+                    }, 400);
+                }
+            }, 40);
+        }
+
+        function renderReportHome() {
+            const name = document.getElementById('core-user-name').value.trim() || "有緣齋主";
+            const bday = document.getElementById('core-user-bday').value || "未提供";
+            const ques = document.getElementById('core-user-question').value.trim() || "未明確輸入（心中默想）";
+            document.getElementById('meta-text-home').innerHTML = `占卜善信：<span>${name}</span> &nbsp;|&nbsp; 生日：<span>${bday}</span><br>心中所求：<span>「${ques}」</span>`;
+            
+            document.getElementById('summary-text-home').innerText = `我是奧特老師。牌陣不是審判，而是你靈魂的地圖。過去、現在、未來都在此刻展開。`;
+
+            let html = '';
+            selectedHome.forEach((card, idx) => {
+                html += `<div class="report-node"><h4>【聖三角第${idx+1}步】${card.name} (${card.isReversed?'逆位':'正位'})</h4><p>${card.meanings[card.isReversed?1:0]}</p></div>`;
+            });
+            document.getElementById('details-box-home').innerHTML = html;
+            
+            document.getElementById('recommend-zone-home').innerHTML = generateRecommendationHTML();
+            document.getElementById('panel-report-home').style.display = 'block';
+        }
+
+        // ================= 凱爾特十字邏輯 =================
+        function runInitCeltic() {
+            const container = document.getElementById('grid-box-full78'); container.innerHTML = ''; selectedCeltic = [];
+            
+            const lockGate = document.getElementById('celtic-blur-gate');
+            const lockUI = document.getElementById('celtic-lock-ui');
+
+            // 強制重置鎖定狀態：檢查本地記錄
+            if (localStorage.getItem('celtic_unlocked') !== 'true') {
+                lockGate.classList.remove('unlocked');
+                lockUI.style.display = 'flex'; // 確保鎖定畫面顯示
+            } else {
+                lockGate.classList.add('unlocked');
+                lockUI.style.display = 'none'; // 確保鎖定畫面隱藏
+            }
+            
+            document.getElementById('teacher-pwd-input').value = '';
+
+            for(let i=0; i<5; i++) {
+                document.getElementById(`c-slot-${i}`).querySelector('.slot-placeholder-text').style.opacity = '1';
+                document.getElementById(`c-3dcore-${i}`).className = 'card-container-3d';
+                document.getElementById(`c-3dcore-${i}`).style.display = 'none';
+                document.getElementById(`c-tag-${i}`).style.visibility = 'hidden';
+            }
+            poolCelticData = JSON.parse(JSON.stringify(masterTarotLibrary78)).sort(() => Math.random() - 0.5);
+            for (let i = 0; i < poolCelticData.length; i++) {
+                const item = document.createElement('div'); item.className = 'deck-card-back'; item.id = `node-c-${i}`;
+                item.onclick = () => selectCardCeltic(i); container.appendChild(item);
+            }
+            document.getElementById('pool-zone-celtic').style.display = 'block';
+            document.getElementById('loading-celtic').style.display = 'none';
+        }
+
+        function selectCardCeltic(idx) {
+            if (selectedCeltic.length >= 5) return;
+            const data = poolCelticData[idx]; const currentIdx = selectedCeltic.length; selectedCeltic.push(data);
+            document.getElementById(`node-c-${idx}`).classList.add('chosen');
+            document.getElementById(`c-slot-${currentIdx}`).querySelector('.slot-placeholder-text').style.opacity = '0';
+            const front = document.getElementById(`c-front-${currentIdx}`); const core = document.getElementById(`c-3dcore-${currentIdx}`); const tag = document.getElementById(`c-tag-${currentIdx}`);
+            const isReversed = Math.random() > 0.5; data.isReversed = isReversed;
+            front.style.backgroundImage = `url('${data.img}')`; core.style.display = 'block';
+            setTimeout(() => {
+                if (isReversed) core.classList.add('reversed'); core.classList.add('flipped');
+                tag.innerText = isReversed ? '逆位' : '正位'; tag.style.visibility = 'visible';
+                if (selectedCeltic.length === 5) {
+                    setTimeout(() => {
+                        document.getElementById('pool-zone-celtic').style.display = 'none'; document.getElementById('loading-celtic').style.display = 'block';
+                        setTimeout(() => { document.getElementById('loading-celtic').style.display = 'none'; renderReportCeltic(); }, 2000);
+                    }, 400);
+                }
+            }, 40);
+        }
+
+        function renderReportCeltic() {
+            const name = document.getElementById('core-user-name').value.trim() || "有緣齋主";
+            const bday = document.getElementById('core-user-bday').value || "未提供";
+            const ques = document.getElementById('core-user-question').value.trim() || "未明確輸入（心中默想）";
+            document.getElementById('meta-text-celtic').innerHTML = `占卜善信：<span>${name}</span> &nbsp;|&nbsp; 生日：<span>${bday}</span><br>心中所求：<span>「${ques}」</span>`;
+            
+            document.getElementById('summary-text-celtic').innerText = `我是奧特老師。凱爾特十字揭示你靈魂的脈絡，提醒你生活不只一種可能，你渴望突破困境、追尋自由。放鬆呼吸，聽見命運的轉機。`;
+
+            let html = '';
+            const nodeTitles = ['【過去位】遠因背景', '【現在位】核心考驗', '【未來位】發展趨勢', '【決定位】核心抉擇', '【結果位】綜合結局'];
+            selectedCeltic.forEach((card, idx) => {
+                html += `<div class="report-node"><h4>${nodeTitles[idx]}：${card.name} (${card.isReversed?'逆位':'正位'})</h4><p>${card.meanings[card.isReversed?1:0]}</p></div>`;
+            });
+            document.getElementById('details-box-celtic').innerHTML = html;
+            
+            document.getElementById('recommend-zone-celtic').innerHTML = generateRecommendationHTML();
+            document.getElementById('panel-report-celtic').style.display = 'block';
+
+            // 產出報告時，再次同步校驗解鎖狀態 (確保霧化即時生效)
+            checkUrlAndLocalUnlock();
+        }
+
+        function triggerReset(modeId) {
+            if(modeId === 'home') { document.getElementById('panel-report-home').style.display = 'none'; runInitHome(); }
+            else { document.getElementById('panel-report-celtic').style.display = 'none'; runInitCeltic(); }
+        }
+
+        window.onload = () => { 
+            runInitHome(); 
+            runInitCeltic(); 
+            // 首次啟動直接校驗（避免重新整理後解鎖狀態跑掉）
+            checkUrlAndLocalUnlock();
+        };
+    </script>
+</body>
+</html>
